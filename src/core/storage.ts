@@ -2,6 +2,7 @@ import type { Diary } from '../contracts/types';
 
 /** Browser-local persistence. Swap this file for Supabase or Firebase later; nothing else touches storage. */
 export type Workspace = 'sample' | 'own';
+// The app was first called SetReplay. The old prefix stays so diaries saved under it still open.
 const KEY = { sample: 'setreplay:v1:sample', own: 'setreplay:v1:own', meta: 'setreplay:v1:meta' } as const;
 export interface Meta { workspace: Workspace | null; theme: 'dark' | 'light' | 'system'; reduceMotion: boolean; date: string | null }
 

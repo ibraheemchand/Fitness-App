@@ -14,10 +14,10 @@ import { beep } from './alerts';
 
 declare global { interface Window { claude?: { use?: (n: string) => Promise<{ save: (f: { filename: string; data: string }) => Promise<unknown> } | null> } } }
 
-const exportText = () => JSON.stringify({ app: 'SetReplay', exportedAt: new Date().toISOString(), diary: useStore.getState().diary }, null, 2);
+const exportText = () => JSON.stringify({ app: 'Wayro', exportedAt: new Date().toISOString(), diary: useStore.getState().diary }, null, 2);
 const ExportSheet = () => {
   const text = exportText();
-  const name = `setreplay-${useStore.getState().meta.workspace ?? 'diary'}.json`;
+  const name = `wayro-${useStore.getState().meta.workspace ?? 'diary'}.json`;
   const [note, setNote] = useState('');
   const save = async () => {
     try {
@@ -95,7 +95,7 @@ export const Settings = () => {
           </div>
         </Card>
         <Card>
-          <Head sub="These work while SetReplay is open. This prototype sends no push notifications.">Notifications</Head>
+          <Head sub="These work while Wayro is open. This prototype sends no push notifications.">Notifications</Head>
           <Switch on={s.restVibrate} onChange={(restVibrate) => { act((d) => patchSettings(d, { restVibrate })); if (restVibrate) navigator.vibrate?.(80); }} label="Vibrate when rest ends" hint="On phones that support it" />
           <Switch on={s.restSound} onChange={(restSound) => { act((d) => patchSettings(d, { restSound })); if (restSound) beep(); }} label="Sound when rest ends" />
           <Switch on={s.mealNudges} onChange={(mealNudges) => act((d) => patchSettings(d, { mealNudges }))} label="Planned meal reminders" hint="A reminder in the app when a planned meal is due" />
@@ -110,7 +110,7 @@ export const Settings = () => {
           </div>
           <p className="mt-4 text-[13px] text-mute">Your diary lives in this browser only. It is not synced to other devices, and clearing site data removes it.</p>
         </Card>
-        <p className="px-1 text-[13px] text-mute">SetReplay is not a medical device and does not diagnose, treat, cure or prevent any condition. Nutrition values are estimates. Speak to a healthcare professional for medical advice.</p>
+        <p className="px-1 text-[13px] text-mute">Wayro is not a medical device and does not diagnose, treat, cure or prevent any condition. Nutrition values are estimates. Speak to a healthcare professional for medical advice.</p>
       </div>
     </div>
   );

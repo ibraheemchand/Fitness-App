@@ -72,7 +72,8 @@ const suite = [
     // eat, halve, undo
     await btn(p, 'See the day').click();
     await tab(p, 'Food');
-    await btn(p, 'Log meal').click();
+    // The outgoing screen is still fading and has its own Log meal button.
+    await p.locator('main[data-route=food]').getByRole('button', { name: 'Log meal', exact: true }).click();
     await p.getByRole('dialog').getByRole('button', { name: 'Log meal' }).dblclick();
     assert.deepEqual(await totals(p), [1700, 102]);
     await p.getByRole('button', { name: /Paneer and dal bowl/ }).first().click();
@@ -255,7 +256,7 @@ const suite = [
     await btn(p, 'Export this diary').click();
     assert.equal(JSON.parse(await p.getByLabel('Exported data').inputValue()).diary.kind, 'sample');
     const [dl] = await Promise.all([p.waitForEvent('download'), btn(p, 'Save file').click()]);
-    assert.match(dl.suggestedFilename(), /setreplay-sample\.json/);
+    assert.match(dl.suggestedFilename(), /wayro-sample\.json/);
     await btn(p, 'Close').click();
     await tab(p, 'Food');
     await btn(p, 'Log Whey protein').click();
@@ -384,7 +385,7 @@ const suite = [
     const press = async (l) => { await l.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150); };
     await press(btn(p, 'Replay Push A'));
     assert.equal(await at(), 'Replay Push A');
-    assert.equal(await p.title(), 'Replay · SetReplay');
+    assert.equal(await p.title(), 'Replay · Wayro');
     await press(btn(p, 'Save plan'));
     assert.equal(await at(), 'Plan saved');
     await press(btn(p, 'See the day'));

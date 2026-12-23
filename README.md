@@ -1,4 +1,6 @@
-# SetReplay
+# Wayro
+
+Previously called SetReplay. The original plans in `docs/`, the QA report and the browser storage keys keep the old name.
 
 A gym and calorie log that can replay a training day. Move the workout and the meals linked to it move too.
 
@@ -85,4 +87,4 @@ To add Supabase or Firebase later, replace `src/core/storage.ts` (load, save, cl
 - Privacy policy, Play health declaration and data safety forms, plus legal review for health data in each market.
 - A check with screen reader users, and tests on physical phones.
 
-SetReplay is not a medical device. Nutrition values are estimates.
+Wayro is not a medical device. Nutrition values are estimates.
