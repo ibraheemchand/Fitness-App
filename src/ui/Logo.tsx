@@ -8,4 +8,4 @@ export const Mark = ({ size = 32, reveal }: { size?: number; reveal?: boolean })
     ))}
   </svg>
 );
-export const Word = ({ className = 'text-[17px]' }: { className?: string }) => <span className={`font-extrabold tracking-[-0.045em] ${className}`}>Wayro</span>;
+export const Word = ({ className = 'text-[17px]' }: { className?: string }) => <span className={`font-extrabold tracking-[-0.045em] ${className}`}>Waykau</span>;

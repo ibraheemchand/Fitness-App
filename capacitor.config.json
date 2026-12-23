@@ -1,6 +1,6 @@
 {
   "appId": "io.github.ibraheemchand.fitnessapp",
-  "appName": "Wayro",
+  "appName": "Waykau",
   "webDir": "dist",
   "backgroundColor": "#080d0a",
   "plugins": { "SystemBars": { "style": "DARK", "initialViewportFitValueHint": "cover" } }

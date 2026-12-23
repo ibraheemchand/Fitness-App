@@ -256,7 +256,7 @@ const suite = [
     await btn(p, 'Export this diary').click();
     assert.equal(JSON.parse(await p.getByLabel('Exported data').inputValue()).diary.kind, 'sample');
     const [dl] = await Promise.all([p.waitForEvent('download'), btn(p, 'Save file').click()]);
-    assert.match(dl.suggestedFilename(), /wayro-sample\.json/);
+    assert.match(dl.suggestedFilename(), /waykau-sample\.json/);
     await btn(p, 'Close').click();
     await tab(p, 'Food');
     await btn(p, 'Log Whey protein').click();
@@ -385,7 +385,7 @@ const suite = [
     const press = async (l) => { await l.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150); };
     await press(btn(p, 'Replay Push A'));
     assert.equal(await at(), 'Replay Push A');
-    assert.equal(await p.title(), 'Replay · Wayro');
+    assert.equal(await p.title(), 'Replay · Waykau');
     await press(btn(p, 'Save plan'));
     assert.equal(await at(), 'Plan saved');
     await press(btn(p, 'See the day'));

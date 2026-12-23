@@ -85,7 +85,7 @@ export const App = () => {
       // The tab bar stays put, so focus may stay there. Anything else is leaving with the old screen.
       const a = document.activeElement;
       if (!a || a === document.body || !a.closest('nav, aside') || a.closest('main')) focusScreen();
-      document.title = `${TITLE[route]} · Wayro`;
+      document.title = `${TITLE[route]} · Waykau`;
     }
     prev.current = route; closeSheet(); scrollTo(0, 0);
   }, [route]);
