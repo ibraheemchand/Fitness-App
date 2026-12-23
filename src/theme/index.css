@@ -1,0 +1,73 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/manrope';
+
+@theme inline {
+  --font-sans: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-soft: var(--soft);
+  --color-ring: var(--ring);
+  --color-protein: var(--protein);
+  --color-carbs: var(--carbs);
+  --color-fat: var(--fat);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #080d0a; --surface: #101813; --raised: #19241d; --line: rgb(226 240 226 / 0.1);
+  --ink: #eff5ee; --mute: #9dafa3;
+  --accent: #c9f53c; --on-accent: #0f2119; --accent-ink: #c9f53c; --soft: rgb(201 245 60 / 0.11); --ring: #c9f53c;
+  --protein: #7fa81f; --carbs: #3f8fd6; --fat: #d9743a;
+  --warn: #f2bd56; --danger: #ff8a7a;
+  --glow: rgb(74 132 62 / 0.3); --shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f2f5ed; --surface: #ffffff; --raised: #e6ebe0; --line: rgb(16 40 26 / 0.13);
+  --ink: #0f2119; --mute: #51635a;
+  --accent: #123b2d; --on-accent: #d6fb62; --accent-ink: #2d6410; --soft: rgb(88 140 16 / 0.12); --ring: #5b8a0c;
+  --protein: #5b8a0c; --carbs: #2f7fc4; --fat: #d0632a;
+  --warn: #8a5a00; --danger: #b3321f;
+  --glow: rgb(176 214 92 / 0.38); --shadow: 0 24px 60px rgb(16 40 26 / 0.2);
+}
+
+@layer base {
+  html { background: var(--bg); -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.45; overflow-x: clip; -webkit-font-smoothing: antialiased; }
+  .grid > * { min-width: 0; }
+  button, [role='button'], summary, label:has(input) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  input, select, textarea { font: inherit; font-size: 16px; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+  h1, h2, h3 { letter-spacing: -0.025em; text-wrap: balance; }
+  ::selection { background: var(--accent); color: var(--on-accent); }
+}
+
+@utility tnum { font-variant-numeric: tabular-nums; }
+@utility big { letter-spacing: -0.045em; font-weight: 750; line-height: 1; }
+@utility no-bar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+@utility field {
+  width: 100%; min-height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--raised); padding: 0 14px; outline: none;
+  &:focus { border-color: var(--accent-ink); }
+  &[aria-invalid='true'] { border-color: var(--danger); }
+}
+
+/* Diagonal rule taken from the logo; used to mark things that are planned, not logged. */
+.hatch { background-image: repeating-linear-gradient(110deg, transparent 0 7px, var(--soft) 7px 9px); }
+.slash { transform: skewX(-18deg); }
+.ambient { background: radial-gradient(60% 100% at 50% 0%, var(--glow), transparent 70%); }
+
+@keyframes shimmer { to { background-position: -200% 0; } }
+.skeleton { border-radius: 20px; background: linear-gradient(100deg, var(--surface) 30%, var(--raised) 50%, var(--surface) 70%) 0 0 / 200% 100%; animation: shimmer 1.2s linear infinite; }
+
+[data-still] *, [data-still] *::before { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
