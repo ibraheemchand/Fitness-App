@@ -5,6 +5,8 @@ export const fromUnit = (v: number, u: Unit) => (u === 'lb' ? v / LB : v);
 const trim = (n: number, dp: number) => String(Number(n.toFixed(dp)));
 /** Lifts keep up to two decimals so 1.25 kg plates read correctly. */
 export const load = (kg: number, u: Unit) => trim(toUnit(kg, u), u === 'lb' ? 1 : 2);
+/** " at 60 kg", or nothing for a bodyweight set. */
+export const atLoad = (kg: number, u: Unit) => (kg ? ` at ${load(kg, u)} ${u}` : '');
 export const body = (kg: number, u: Unit) => toUnit(kg, u).toFixed(1);
 export const step = (u: Unit) => (u === 'lb' ? 5 : 2.5);
 export const sameLoad = (a: number | null, b: number | null) =>
@@ -24,7 +26,9 @@ export const portion = (q: number) => {
 };
 export const portionText = (q: number, label: string) => (q === 1 ? label : `${portion(q)} × ${label}`);
 export const parseNum = (s: string): number | null => {
-  const t = s.trim().replace(',', '.');
+  // "1,200" is a thousand and two hundred (the app writes numbers that way); "72,5" is a decimal.
+  const raw = s.trim();
+  const t = /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(raw) ? raw.replace(/,/g, '') : raw.replace(',', '.');
   if (!/^\d+(\.\d*)?$|^\.\d+$/.test(t)) return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : null;

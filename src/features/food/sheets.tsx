@@ -31,12 +31,13 @@ export const openAddFood = (date: ISODate, slot?: Slot, start: 'list' | 'type' |
 const EntryEditor = ({ id }: { id: string }) => {
   const e = useStore((s) => s.diary.entries.find((x) => x.id === id));
   const food = useStore((s) => allFoods(s.diary).find((f) => f.id === e?.snap.foodId));
+  const live = useStore((s) => s.diary.plans.some((p) => p.status !== 'cancelled' && p.meals.some((m) => m.id === e?.planMealId)));
   if (!e) return <p className="pb-6 text-mute">This entry has been removed.</p>;
   return (
     <>
       <div className="mb-3"><Status s="logged" /></div>
       <PortionEditor food={food} snap={e.snap} qty={e.qty} time={e.time} slot={e.slot} label="Save changes" onConfirm={(v) => { closeSheet(); act((d) => editEntry(d, id, v), `${e.snap.name} set to ${portion(v.qty)} ${v.qty === 1 ? 'portion' : 'portions'}`); }} />
-      <Btn v="danger" icon={Trash2} className="mt-3" onClick={() => { closeSheet(); removeEntry(id); }}>{e.planMealId ? 'Remove from log (back to planned)' : 'Delete entry'}</Btn>
+      <Btn v="danger" icon={Trash2} className="mt-3" onClick={() => { closeSheet(); removeEntry(id); }}>{e.planMealId && live ? 'Remove from log (back to planned)' : 'Delete entry'}</Btn>
     </>
   );
 };

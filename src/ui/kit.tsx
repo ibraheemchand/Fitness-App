@@ -43,7 +43,7 @@ export const Chip = ({ on, children, className, ...p }: HTMLMotionProps<'button'
 export const Seg = <T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { id: T; label: string }[]; label: string }) => {
   const id = useId();
   return (
-    <div role="group" aria-label={label} className="flex rounded-2xl bg-raised p-1">
+    <div role="group" aria-label={label} className="flex flex-wrap rounded-2xl bg-raised p-1">
       {options.map((o) => (
         <button key={o.id} type="button" aria-pressed={o.id === value} onClick={() => onChange(o.id)}
           className={cx('relative min-h-11 flex-1 rounded-xl px-2 text-[14px] font-semibold', o.id === value ? 'text-ink' : 'text-mute')}>
@@ -93,6 +93,7 @@ export const Stepper = ({ value, onChange, step, min = 0, max = 9999, label, uni
   const [text, setText] = useState(show(value));
   const [edit, setEdit] = useState(false);
   useEffect(() => { if (!edit) setText(show(value)); }, [value, edit]);
+  const wrong = edit && text.trim() !== '' && parseNum(text) === null;
   const clamp = (n: number) => Math.min(max, Math.max(min, Number(n.toFixed(4))));
   const bump = (dir: 1 | -1) => onChange(clamp((value ?? 0) + dir * step));
   const B = big ? 'h-13 w-13 max-[379px]:w-10' : 'size-11';
@@ -100,11 +101,11 @@ export const Stepper = ({ value, onChange, step, min = 0, max = 9999, label, uni
     <div role="group" aria-label={label} className={cx('flex items-center justify-between rounded-[18px] bg-raised p-1', big && 'p-1.5 max-[379px]:p-1')}>
       <motion.button type="button" whileTap={{ scale: 0.86 }} aria-label={`Decrease ${label.toLowerCase()}`} disabled={(value ?? 0) <= min} onClick={() => bump(-1)} className={cx('grid shrink-0 place-items-center rounded-[14px] bg-surface disabled:opacity-35', B)}><Minus size={20} strokeWidth={2.6} /></motion.button>
       <span className="relative min-w-0 flex-1 text-center">
-        <input inputMode="decimal" aria-label={label} value={edit ? text : show(value)} placeholder="–" autoComplete="off"
+        <input inputMode="decimal" aria-label={label} value={edit ? text : show(value)} placeholder="–" autoComplete="off" aria-invalid={wrong || undefined}
           onFocus={(e) => { setText(show(value)); setEdit(true); const el = e.target; requestAnimationFrame(() => el.select()); }}
           onBlur={() => setEdit(false)}
-          onChange={(e) => { setText(e.target.value); const n = parseNum(e.target.value); if (n !== null) onChange(clamp(n)); else if (!e.target.value.trim()) onChange(null); }}
-          className={cx('tnum w-full bg-transparent text-center font-bold outline-none focus:underline focus:decoration-2 focus:underline-offset-4', big ? 'text-[28px]! leading-8 tracking-tight max-[379px]:text-[20px]!' : 'text-[17px]!')} />
+          onChange={(e) => { setText(e.target.value); const n = parseNum(e.target.value); onChange(n === null ? null : clamp(n)); }}
+          className={cx('tnum w-full bg-transparent text-center font-bold outline-none focus:underline focus:decoration-2 focus:underline-offset-4', wrong && 'text-danger', big ? 'text-[28px]! leading-8 tracking-tight max-[379px]:text-[20px]!' : 'text-[17px]!')} />
         {unit && <span className="block text-[12px] leading-3 text-mute">{unit}</span>}
       </span>
       <motion.button type="button" whileTap={{ scale: 0.86 }} aria-label={`Increase ${label.toLowerCase()}`} disabled={(value ?? 0) >= max} onClick={() => bump(1)} className={cx('grid shrink-0 place-items-center rounded-[14px] bg-surface disabled:opacity-35', B)}><Plus size={20} strokeWidth={2.6} /></motion.button>
@@ -121,8 +122,8 @@ export const Card = ({ className, children, ...p }: HTMLMotionProps<'section'>) 
   <motion.section className={cx('rounded-3xl border border-line bg-surface p-4 sm:p-5', className)} {...p}>{children}</motion.section>
 );
 export const Head = ({ children, right, sub }: { children: ReactNode; right?: ReactNode; sub?: ReactNode }) => (
-  <div className="mb-3 flex items-end justify-between gap-3">
-    <div><h2 className="text-[18px] font-bold">{children}</h2>{sub && <p className="text-[13px] text-mute">{sub}</p>}</div>{right}
+  <div className="mb-3 flex flex-wrap items-end justify-between gap-x-3">
+    <div className="min-w-min flex-1"><h2 className="text-[18px] font-bold">{children}</h2>{sub && <p className="text-[13px] text-mute">{sub}</p>}</div>{right}
   </div>
 );
 
@@ -153,7 +154,7 @@ export const Meter = ({ v, max, color, h = 6 }: { v: number; max: number | null;
 );
 
 export const TickMark = ({ on }: { on: boolean }) => (
-  <span className={cx('grid size-7 shrink-0 place-items-center rounded-lg border-2 transition-colors', on ? 'border-accent bg-accent text-on-accent' : 'border-line')}>
+  <span className={cx('grid size-7 shrink-0 place-items-center rounded-lg border-2 transition-colors', on ? 'border-accent bg-accent text-on-accent' : 'border-mute')}>
     <AnimatePresence>
       {on && (
         <motion.svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" exit={{ opacity: 0 }}>

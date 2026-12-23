@@ -3,7 +3,7 @@ import { compareLift, completeAverages, dayTotals, finishedSessions, prsFor, wei
 import { addDays, slotFor } from './dates';
 import { allFoods, dietCheck, exclusions, familiarity } from './match';
 import { EXERCISES } from '../fixtures/exercises';
-import { body, load, num } from './units';
+import { atLoad, body, load, num } from './units';
 
 const ACTIVITY = { low: 1.2, light: 1.375, moderate: 1.55, high: 1.725 } as const;
 const GOAL = { cut: 0.83, maintain: 1, strength: 1.03, bulk: 1.1 } as const;
@@ -69,7 +69,7 @@ export const weeklySummary = (d: Diary, end: ISODate): string[] => {
     const last = week.at(-1)!;
     for (const x of last.exercises.slice(0, 1)) {
       const c = compareLift(d, last, x);
-      if (c.kind === 'reps') out.push(c.diff === 0 ? `${exerciseName(d, x.exerciseId)} held at ${load(c.kg, u)} ${u} × ${c.now}.` : `${exerciseName(d, x.exerciseId)} went from ${c.was} to ${c.now} reps at ${load(c.kg, u)} ${u}.`);
+      if (c.kind === 'reps') out.push(c.diff === 0 ? `${exerciseName(d, x.exerciseId)} held at ${c.kg ? `${load(c.kg, u)} ${u} × ${c.now}` : `${c.now} reps`}.` : `${exerciseName(d, x.exerciseId)} went from ${c.was} to ${c.now} reps${atLoad(c.kg, u)}.`);
       if (c.kind === 'load') out.push(`${exerciseName(d, x.exerciseId)} moved from ${load(c.fromKg, u)} to ${load(c.toKg, u)} ${u}.`);
     }
   }

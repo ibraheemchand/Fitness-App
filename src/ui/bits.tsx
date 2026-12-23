@@ -2,16 +2,19 @@ import { ChevronLeft, ChevronRight, Trash2, Undo2 } from 'lucide-react';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { addDays, dayNum, dayShort, dateMed, isDate, relDay, startOfWeek } from '../core/dates';
-import { dayTotals, sessionsOn } from '../core/calc';
+import { activeSession, dayTotals, sessionsOn } from '../core/calc';
 import { dismissToast, setDate, useStore } from '../core/store';
 import { cx, IconBtn } from './kit';
 import { spring, useStill } from './motion';
+import { useSheetOpen } from './Sheet';
 
 export const ToastHost = ({ at }: { at: 'tabs' | 'dock' | 'workout' }) => {
   const t = useStore((s) => s.toast);
+  const running = useStore((s) => Boolean(activeSession(s.diary)));
+  const sheet = useSheetOpen(); // stay clear of the sheet's own buttons
   useEffect(() => { if (!t) return; const h = setTimeout(() => dismissToast(t.id), t.undo ? 7000 : 3000); return () => clearTimeout(h); }, [t]);
   return (
-    <div role="status" aria-live="polite" className={cx('pointer-events-none fixed inset-x-0 z-[60] flex justify-center px-4', at === 'workout' ? 'bottom-[calc(262px+env(safe-area-inset-bottom))]' : at === 'dock' ? 'bottom-[calc(98px+env(safe-area-inset-bottom))]' : 'bottom-[calc(92px+env(safe-area-inset-bottom))] lg:bottom-6')}>
+    <div role="status" aria-live="polite" className={cx('pointer-events-none fixed inset-x-0 z-[60] flex justify-center px-4 lg:left-[232px]', sheet ? 'top-[max(4px,env(safe-area-inset-top))] lg:left-0!' : at === 'workout' ? 'bottom-[calc(262px+env(safe-area-inset-bottom))]' : at === 'dock' ? 'bottom-[calc(98px+env(safe-area-inset-bottom))]' : running ? 'bottom-[calc(162px+env(safe-area-inset-bottom))] lg:bottom-6' : 'bottom-[calc(92px+env(safe-area-inset-bottom))] lg:bottom-6')}>
       <AnimatePresence mode="popLayout">
         {t && (
           <motion.div key={t.id} initial={{ y: 30, opacity: 0, scale: 0.95 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, pointerEvents: 'none', transition: { duration: 0.1 } }} transition={spring}
@@ -78,7 +81,7 @@ export const DateBar = () => {
       <div className="mb-1 flex items-center justify-between">
         <IconBtn label="Previous week" icon={ChevronLeft} onClick={() => jump(-1)} className="-ml-2.5 text-mute" />
         <div className="flex items-center gap-2">
-          <label className="relative flex min-h-11 items-center px-2 font-bold">
+          <label className="relative flex min-h-11 items-center rounded-xl px-2 font-bold has-focus-visible:outline-2 has-focus-visible:outline-accent-ink">
             {relDay(date, today)}{Math.abs(new Date(date).getTime() - new Date(today).getTime()) < 2 * 864e5 && <span className="ml-1.5 font-medium text-mute">{dateMed(date)}</span>}
             <input type="date" aria-label="Choose date" value={date} onChange={(e) => { if (isDate(e.target.value)) setDate(e.target.value); }} onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* not supported */ } }} className="absolute inset-0 cursor-pointer opacity-0" />
           </label>

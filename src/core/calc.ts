@@ -29,6 +29,7 @@ export const mealWhen = (p: Pick<Plan, 'date' | 'time'>, m: PlanMeal) => m.logge
 export interface PlannedMeal { plan: Plan; meal: PlanMeal; date: ISODate; time: string }
 export const plannedOn = (d: Diary, date: ISODate): PlannedMeal[] =>
   d.plans
+    .filter((p) => p.status !== 'cancelled')
     .flatMap((plan) => plan.meals.map((meal) => ({ plan, meal, ...mealWhen(plan, meal) })))
     .filter((x) => x.date === date && x.meal.status !== 'logged')
     .sort(byTime);
@@ -47,8 +48,10 @@ export const weightAvg = (d: Diary, end: ISODate, days = 7): { avg: number | nul
 };
 
 /* ---------- training ---------- */
+/** Two workouts can share a start time, so the real start breaks the tie. */
+const bySession = (a: Session, b: Session) => byTime(a, b) || a.startedAt - b.startedAt;
 export const activeSession = (d: Diary) => d.sessions.find((s) => s.status === 'active');
-export const finishedSessions = (d: Diary) => d.sessions.filter((s) => s.status === 'finished').sort(byTime);
+export const finishedSessions = (d: Diary) => d.sessions.filter((s) => s.status === 'finished').sort(bySession);
 export const sessionsOn = (d: Diary, date: ISODate) => finishedSessions(d).filter((s) => s.date === date);
 export const volume = (s: Session) =>
   s.exercises.reduce((v, x) => v + x.sets.reduce((a, t) =>
@@ -58,7 +61,7 @@ export const firstWorking = (x: SessionExercise) => x.sets.find((t) => t.kind ==
 /** Epley estimate. Only meaningful for moderate reps, so it is withheld above 12. */
 export const e1rm = (kg: number, reps: number) => (reps <= 0 || reps > 12 ? null : reps === 1 ? kg : kg * (1 + reps / 30));
 
-const before = (a: Session, b: Session) => a.id !== b.id && (a.date + a.time) < (b.date + b.time);
+const before = (a: Session, b: Session) => a.id !== b.id && bySession(a, b) < 0;
 export const previousFor = (d: Diary, s: Session, exerciseId: string) => {
   for (const p of finishedSessions(d).reverse()) {
     if (!before(p, s)) continue;
@@ -71,15 +74,17 @@ export const previousFor = (d: Diary, s: Session, exerciseId: string) => {
 export type Comparison =
   | { kind: 'first' }
   | { kind: 'none' }
+  | { kind: 'cardio'; now: number; was: number | null }
   | { kind: 'reps'; diff: number; kg: number; now: number; was: number; prev: Session }
   | { kind: 'load'; fromKg: number; toKg: number; now: number; was: number; prev: Session };
 
 /** Compares the first working set only, and only like with like. Exercise ids already pin movement and equipment. */
 export const compareLift = (d: Diary, s: Session, x: SessionExercise): Comparison => {
   const now = firstWorking(x);
-  if (!now || now.kg === null || now.reps === null) return { kind: 'none' };
   const p = previousFor(d, s, x.exerciseId);
   const was = p && firstWorking(p.exercise);
+  if (now?.minutes != null) return { kind: 'cardio', now: now.minutes, was: was?.minutes ?? null };
+  if (!now || now.kg === null || now.reps === null) return { kind: 'none' };
   if (!p || !was || was.kg === null || was.reps === null) return { kind: 'first' };
   return sameLoad(now.kg, was.kg)
     ? { kind: 'reps', diff: now.reps - was.reps, kg: now.kg, now: now.reps, was: was.reps, prev: p.session }
@@ -114,8 +119,9 @@ export const allPRs = (d: Diary): PR[] => {
 export const prsFor = (d: Diary, sessionId: string) => allPRs(d).filter((p) => p.sessionId === sessionId);
 
 /* ---------- ranges ---------- */
+/** Complete days that hold food. An empty day is missing data, never 0 kcal. */
 export const completeAverages = (d: Diary, end: ISODate, days: number) => {
-  const ds = rangeEnding(end, days).filter((x) => d.completeDays.includes(x));
+  const ds = rangeEnding(end, days).filter((x) => d.completeDays.includes(x) && entriesOn(d, x).length > 0);
   const ts = ds.map((x) => dayTotals(d, x));
   const n = ds.length;
   return { days: n, kcal: n ? ts.reduce((a, t) => a + t.kcal, 0) / n : null, protein: n ? ts.reduce((a, t) => a + t.protein, 0) / n : null };

@@ -27,6 +27,19 @@ export const PlanCard = ({ p }: { p: Plan }) => {
   );
 };
 
+/** An unsaved preview, shown wherever something else already has the main spot. */
+export const DraftStrip = () => {
+  const { diary, today } = useStore();
+  const d = diary.draft;
+  const stored = d && diary.plans.find((p) => p.id === d.id);
+  if (!d || (stored && JSON.stringify(stored) === JSON.stringify(d))) return null;
+  return (
+    <button type="button" onClick={() => go('replay')} className="hatch flex min-h-16 w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-line px-4 py-3 text-left">
+      <span><b className="block">{stored ? `Unsaved changes to ${d.name}` : `Unsaved preview: ${d.name}`}</b><span className="tnum text-[13px] text-mute">{relDay(d.date, today)}, {d.time}. Continue where you left off</span></span><ChevronRight size={18} className="shrink-0 text-mute" aria-hidden />
+    </button>
+  );
+};
+
 const RoutineCard = ({ r }: { r: Routine }) => {
   const { diary } = useStore();
   const last = finishedSessions(diary).filter((s) => s.routineId === r.id).at(-1);
@@ -36,7 +49,7 @@ const RoutineCard = ({ r }: { r: Routine }) => {
         <div className="min-w-0"><h3 className="text-[19px] font-bold">{r.name}</h3><p className="text-[14px] text-mute">{r.exercises.map((x) => exerciseName(diary, x.exerciseId)).join(', ')}</p><p className="mt-0.5 text-[13px] text-mute">{last ? `Last done ${dateMed(last.date)}` : 'Not done yet'}</p></div>
         <IconBtn label={`Edit ${r.name}`} icon={Pencil} size={17} onClick={() => openRoutine(r)} className="-mr-2" />
       </div>
-      <div className="mt-3 flex gap-2"><Btn size="sm" v="soft" icon={Play} className="flex-1" onClick={() => startRoutine(r)} aria-label={`Start ${r.name} without meals`}>Start now</Btn>
+      <div className="mt-3 flex flex-wrap gap-2"><Btn size="sm" v="soft" icon={Play} className="flex-1" onClick={() => startRoutine(r)} aria-label={`Start now: ${r.name}, without meals`}>Start now</Btn>
         <Btn size="sm" v="ghost" icon={RotateCcw} className="flex-1" aria-label={last ? `Replay ${r.name}` : `Plan ${r.name} with meals`} onClick={() => (last ? openReplay(last) : planRoutine(r))}>{last ? 'Replay day' : 'Plan with meals'}</Btn></div>
     </div>
   );
@@ -52,8 +65,9 @@ export const TrainScreen = () => {
   return (
     <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
       <div className="grid gap-5">
-        <div className="flex items-center justify-between"><h1 className="text-[34px] big">Train</h1><Btn size="sm" v="soft" icon={BookOpen} onClick={openLibrary}>Exercises</Btn></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-[34px] big">Train</h1><Btn size="sm" v="soft" icon={BookOpen} onClick={openLibrary}>Exercises</Btn></div>
         {on && <Btn size="lg" icon={Play} onClick={() => go('workout')}>Resume {on.name}</Btn>}
+        <DraftStrip />
         {plans.map((p) => <PlanCard key={p.id} p={p} />)}
         <Card><Head right={<Btn size="sm" v="quiet" icon={Plus} className="-mr-2 px-2!" onClick={() => openRoutine(null)}>New routine</Btn>}>Routines</Head>
           {diary.routines.length ? diary.routines.map((r) => <RoutineCard key={r.id} r={r} />) : <p className="text-mute">No routines yet. Create one to get started.</p>}</Card>

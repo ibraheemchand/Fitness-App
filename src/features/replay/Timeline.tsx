@@ -1,4 +1,4 @@
-import { Dumbbell, GripVertical, Lock, Moon, Utensils } from 'lucide-react';
+import { Dumbbell, GripVertical, Lock, Utensils } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { FoodEntry, Plan } from '../../contracts/types';
@@ -76,7 +76,8 @@ export const Timeline = ({ plan, locked, onTime }: { plan: Plan; locked: FoodEnt
     onTime(Math.min(1425, Math.max(0, w + by)));
   };
   const step = win.hi - win.lo > 900 ? 120 : 60;
-  const hours = Array.from({ length: Math.floor((win.hi - win.lo) / step) + 1 }, (_, i) => win.lo + i * step);
+  const from = Math.ceil(win.lo / step) * step; // whole steps, so midnight always gets its line
+  const hours = Array.from({ length: Math.floor((win.hi - from) / step) + 1 }, (_, i) => from + i * step);
   const pend = items.filter((i) => i.kind === 'workout' || i.kind === 'meal').map((i) => y(i.m));
   const moved = w !== src;
 
@@ -86,8 +87,7 @@ export const Timeline = ({ plan, locked, onTime }: { plan: Plan; locked: FoodEnt
       <motion.div className="relative select-none" animate={{ height }} initial={false} transition={spring}>
         {hours.map((h) => (
           <motion.div key={h} className="absolute inset-x-0 top-0 flex items-center" initial={{ opacity: 0, y: pad + y(h) - 8 }} animate={{ opacity: 1, y: pad + y(h) - 8 }} transition={spring}>
-            <span className="tnum w-10 text-right text-[11px] font-semibold leading-4 text-mute">{fromMin(h)}</span><span className="ml-6 h-px flex-1 bg-line" />
-            {(h === 0 || h === 1440) && <span className="ml-2 flex items-center gap-1 text-[11px] font-bold text-mute"><Moon size={11} aria-hidden />{dateShort(h ? addDays(plan.date, 1) : plan.date)}</span>}
+            <span className="tnum relative w-10 text-right text-[11px] font-semibold leading-4 text-mute">{fromMin(h)}{(h === 0 || h === 1440) && <span className="absolute right-0 top-3.5 whitespace-nowrap text-[10px] font-bold leading-4 text-ink">{dateShort(h ? addDays(plan.date, 1) : plan.date)}</span>}</span><span className="ml-6 h-px flex-1 bg-line" />
           </motion.div>
         ))}
         <span className="absolute bottom-0 left-[51px] top-0 w-0.5 rounded bg-line" />
@@ -116,7 +116,7 @@ export const Timeline = ({ plan, locked, onTime }: { plan: Plan; locked: FoodEnt
                 {...(W ? { role: 'slider', tabIndex: 0, 'aria-label': `${plan.name} start time. Drag, or use arrow keys`, 'aria-orientation': 'vertical' as const, 'aria-valuemin': 0, 'aria-valuemax': 1425, 'aria-valuenow': w, 'aria-valuetext': plan.time, onKeyDown: key, onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up } : { 'data-meal': i.name })}
                 className={cx('absolute left-[70px] right-0 top-0 flex items-center gap-2.5 overflow-hidden px-3',
                   W ? 'cursor-grab touch-none rounded-[20px] bg-accent text-on-accent shadow-(--shadow) active:cursor-grabbing' : i.kind === 'meal' ? 'rounded-2xl border border-dashed border-ring bg-surface' : 'rounded-2xl border border-line bg-raised',
-                  i.kind === 'skipped' && 'opacity-55', W && frozen && 'z-10 ring-4 ring-soft')}
+                  i.kind === 'skipped' && 'line-through', W && frozen && 'z-10 ring-4 ring-soft')}
                 style={{ height: i.h }}>
                 {W ? <Dumbbell size={20} strokeWidth={2.4} className="shrink-0 max-[379px]:hidden" aria-hidden /> : i.kind === 'locked' ? <Lock size={15} className="text-mute" aria-hidden /> : <Utensils size={17} className="shrink-0 text-accent-ink max-[379px]:hidden" aria-hidden />}
                 <div className="min-w-0 flex-1">

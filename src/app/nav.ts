@@ -16,4 +16,12 @@ export const go = (r: Route, replace = false) => {
   if (read() === r) return;
   if (replace) { history.replaceState(null, '', `#${r}`); route = r; subs.forEach((f) => f()); } else location.hash = r;
 };
+/** Moves focus to the current screen's heading, so keyboard and screen reader users land on what changed. */
+export const focusScreen = () => {
+  const main = document.querySelector<HTMLElement>(`main[data-route="${route}"]`);
+  const el = main?.querySelector<HTMLElement>('h1') ?? main;
+  if (!el) return;
+  el.tabIndex = -1;
+  el.focus({ preventScroll: true });
+};
 export const useRoute = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => route);

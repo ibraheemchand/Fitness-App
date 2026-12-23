@@ -116,6 +116,8 @@ export interface Plan {
   routineId: string | null;
   exercises: RoutineExercise[];
   meals: PlanMeal[];
+  /** Meals linked in the source session. Fixed, so editing the plan never rewrites "last time". */
+  before?: { snap: FoodSnapshot; qty: number }[];
   status: 'planned' | 'started' | 'done' | 'cancelled';
 }
 

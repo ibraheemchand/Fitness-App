@@ -6,7 +6,7 @@ import { compareLift, prsFor, volume, type Comparison } from '../../core/calc';
 import { addDays, dateMed, dayLong } from '../../core/dates';
 import { exerciseName, exerciseOf } from '../../core/insights';
 import { act, useStore } from '../../core/store';
-import { load, num, portion, step, fromUnit, toUnit, type Unit } from '../../core/units';
+import { atLoad, load, num, portion, signed, step, fromUnit, toUnit, type Unit } from '../../core/units';
 import { EXERCISES } from '../../fixtures/exercises';
 import { Btn, Chip, cx, Empty, Field, IconBtn, Seg, Stepper, TickMark } from '../../ui/kit';
 import { closeSheet, confirmSheet, openSheet } from '../../ui/Sheet';
@@ -22,9 +22,10 @@ export const offsetText = (m: number) => {
 };
 export const compareText = (c: Comparison, u: Unit): { text: string; up: boolean } => {
   switch (c.kind) {
-    case 'reps': return c.diff > 0 ? { text: `+${c.diff} ${c.diff === 1 ? 'rep' : 'reps'} at ${load(c.kg, u)} ${u}`, up: true } : c.diff === 0 ? { text: `Matched ${c.was} reps at ${load(c.kg, u)} ${u}`, up: false } : { text: `${c.diff} ${c.diff === -1 ? 'rep' : 'reps'} at ${load(c.kg, u)} ${u}`, up: false };
+    case 'reps': return c.diff > 0 ? { text: `+${c.diff} ${c.diff === 1 ? 'rep' : 'reps'}${atLoad(c.kg, u)}`, up: true } : c.diff === 0 ? { text: `Matched ${c.was} reps${atLoad(c.kg, u)}`, up: false } : { text: `${c.diff} ${c.diff === -1 ? 'rep' : 'reps'}${atLoad(c.kg, u)}`, up: false };
     case 'load': return { text: `Load changed from ${load(c.fromKg, u)} to ${load(c.toKg, u)} ${u}, so reps aren’t compared`, up: false };
     case 'first': return { text: 'First entry. This sets your baseline', up: false };
+    case 'cardio': return c.was === null ? { text: 'First entry. This sets your baseline', up: false } : c.now === c.was ? { text: `Matched ${c.was} min`, up: false } : { text: `${signed(c.now - c.was)} min on last time`, up: false };
     case 'none': return { text: 'No working set logged', up: false };
   }
 };
@@ -163,7 +164,7 @@ const SaveWithMeals = ({ s }: { s: Session }) => {
         return (
           <button key={entry.id} type="button" role="checkbox" aria-checked={c} onClick={() => setOn(c ? on.filter((x) => x !== entry.id) : [...on, entry.id])} className="flex min-h-16 w-full items-center gap-3 border-b border-line py-2 text-left">
             <TickMark on={c} /><span className="min-w-0 flex-1"><b className="block">{entry.snap.name}</b><span className="text-[13px] text-mute">{portion(entry.qty)} portion{entry.qty > 1 ? 's' : ''} · {macroLine(entry.snap, entry.qty)}</span></span>
-            <span className="text-right text-[13px]"><b className="tnum block">{entry.time}</b><span className="text-mute">{offsetText(offsetMin)}</span></span>
+            <span className="text-right text-[13px]"><b className="tnum block">{entry.time}</b>{entry.date !== s.date && <span className="block text-mute">{dateMed(entry.date)}</span>}<span className="text-mute">{offsetText(offsetMin)}</span></span>
           </button>
         );
       }) : <Empty icon={Utensils} title="No food logged that day" text="You can still save the workout, and link meals in the preview." />}

@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { create } from 'zustand';
+import { focusScreen } from '../app/nav';
 import { dismissToast } from '../core/store';
 import { IconBtn } from './kit';
 import { soft } from './motion';
@@ -16,8 +17,10 @@ export const openSheet = (title: string, body: ReactNode, opts: { tall?: boolean
   useSheet.setState({ sheet: { key: ++key, title, body, ...opts } });
 };
 export const closeSheet = () => useSheet.setState({ sheet: null });
+export const sheetOpen = () => useSheet.getState().sheet !== null;
 export const useSheetOpen = () => useSheet((s) => s.sheet !== null);
 
+const rescue = (free: () => boolean) => { if (free()) focusScreen(); };
 const FOCUS = 'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';
 
 const Panel = ({ s }: { s: SheetSpec }) => {
@@ -43,7 +46,13 @@ const Panel = ({ s }: { s: SheetSpec }) => {
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = overflow; };
   }, []);
   // Return focus to whatever opened the sheet, if it is still on the page.
-  useEffect(() => () => { const o = opener; setTimeout(() => { if (!useSheet.getState().sheet && o?.isConnected) o.focus({ preventScroll: true }); }, 0); }, []);
+  useEffect(() => () => {
+    const o = opener;
+    const free = () => !useSheet.getState().sheet && (!document.activeElement || document.activeElement === document.body);
+    setTimeout(() => { if (free() && o?.isConnected) o.focus({ preventScroll: true }); rescue(free); }, 0);
+    // The opener may itself be on its way out, for example a planned meal that was just logged.
+    setTimeout(() => rescue(free), 700);
+  }, []);
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
       <motion.div className="absolute inset-0 bg-black/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={closeSheet} />

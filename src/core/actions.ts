@@ -2,7 +2,7 @@ import type {
   Diary, Exercise, Food, FoodEntry, FoodSnapshot, HHMM, ISODate, Plan, PlanMeal, Profile, Routine, RoutineExercise,
   Session, SessionSet, Settings, WeighIn,
 } from '../contracts/types';
-import { entriesOn, previousFor } from './calc';
+import { previousFor } from './calc';
 import { minutesBetween, slotFor } from './dates';
 
 /**
@@ -18,6 +18,9 @@ const findMeal = (d: Diary, planId: string, mealId: string) => {
   const meal = plan?.meals.find((m) => m.id === mealId);
   return plan && meal ? { plan, meal } : null;
 };
+/** Every live copy of a planned meal: the saved plan and, while it is being edited, the open preview. */
+const mealCopies = (d: Diary, mealId: string | undefined) =>
+  mealId ? [...d.plans, ...(d.draft ? [d.draft] : [])].flatMap((p) => p.meals).filter((m) => m.id === mealId) : [];
 export const entryIdFor = (mealId: string) => `e-${mealId}`;
 
 /* ---------- food ---------- */
@@ -32,16 +35,17 @@ export const editEntry = (d: Diary, id: string, patch: Partial<Pick<FoodEntry, '
   const e = d.entries.find((x) => x.id === id);
   if (!e) return;
   Object.assign(e, patch);
-  for (const p of d.plans) for (const m of p.meals) if (m.id === e.planMealId) {
+  for (const m of mealCopies(d, e.planMealId)) {
     m.qty = e.qty; m.snap = plainSnap(e.snap); m.loggedAt = { date: e.date, time: e.time };
   }
 };
-/** Removing a confirmed record hands its plan item back as pending. */
+/** Removing a confirmed record hands its plan item back as pending, unless that plan was cancelled. */
 export const deleteEntry = (d: Diary, id: string) => {
   const e = d.entries.find((x) => x.id === id);
   if (!e) return;
   d.entries = d.entries.filter((x) => x.id !== id);
-  for (const p of d.plans) for (const m of p.meals) if (m.id === e.planMealId) { m.status = 'pending'; delete m.loggedAt; }
+  for (const p of d.plans) if (p.status === 'cancelled') p.meals = p.meals.filter((m) => m.id !== e.planMealId);
+  for (const m of mealCopies(d, e.planMealId)) { m.status = 'pending'; delete m.loggedAt; }
 };
 /** Idempotent: the entry id is derived from the plan item, so a repeat can only update it. */
 export const confirmMeal = (
@@ -52,8 +56,9 @@ export const confirmMeal = (
   const { meal } = f;
   if (at.qty) meal.qty = at.qty;
   if (at.snap) meal.snap = plainSnap(at.snap);
-  meal.status = 'logged';
-  meal.loggedAt = { date: at.date, time: at.time };
+  for (const m of mealCopies(d, mealId)) {
+    m.qty = meal.qty; m.snap = plainSnap(meal.snap); m.status = 'logged'; m.loggedAt = { date: at.date, time: at.time };
+  }
   const id = entryIdFor(mealId);
   const rec: FoodEntry = { id, planMealId: mealId, date: at.date, time: at.time, slot: slotFor(at.time), qty: meal.qty, snap: plainSnap(meal.snap) };
   const i = d.entries.findIndex((e) => e.id === id);
@@ -61,11 +66,11 @@ export const confirmMeal = (
 };
 export const setMealStatus = (d: Diary, planId: string, mealId: string, status: 'pending' | 'skipped') => {
   const f = findMeal(d, planId, mealId);
-  if (f && f.meal.status !== 'logged') f.meal.status = status;
+  if (f && f.meal.status !== 'logged') for (const m of mealCopies(d, mealId)) m.status = status;
 };
 export const patchPlanMeal = (d: Diary, planId: string, mealId: string, patch: { snap?: FoodSnapshot; qty?: number }) => {
   const f = findMeal(d, planId, mealId);
-  if (f && f.meal.status !== 'logged') Object.assign(f.meal, patch);
+  if (f && f.meal.status !== 'logged') for (const m of mealCopies(d, mealId)) Object.assign(m, patch);
 };
 export const toggleFavourite = (d: Diary, foodId: string) => {
   d.favourites = d.favourites.includes(foodId) ? d.favourites.filter((x) => x !== foodId) : [...d.favourites, foodId];
@@ -213,9 +218,15 @@ export const toRoutineExercises = (s: Session): RoutineExercise[] =>
 export const newPlanMeal = (snap: FoodSnapshot, qty: number, offsetMin: number): PlanMeal =>
   ({ id: uid('m'), offsetMin, snap: plainSnap(snap), qty, original: { snap: plainSnap(snap), qty }, status: 'pending' });
 
-/** Meals eaten close enough to training to be worth suggesting. */
+/** That day's food, plus anything linked to the plan or eaten within six hours across midnight. */
 export const nearbyMeals = (d: Diary, s: Session) =>
-  entriesOn(d, s.date).map((entry) => ({ entry, offsetMin: minutesBetween(s.date, s.time, entry.date, entry.time) }));
+{
+  const linked = new Set((d.plans.find((p) => p.id === s.planId)?.meals ?? []).map((m) => m.id));
+  return d.entries
+    .map((entry) => ({ entry, offsetMin: minutesBetween(s.date, s.time, entry.date, entry.time) }))
+    .filter((x) => x.entry.date === s.date || Math.abs(x.offsetMin) <= 360 || (x.entry.planMealId && linked.has(x.entry.planMealId)))
+    .sort((a, b) => a.offsetMin - b.offsetMin);
+};
 
 /** Builds a brand new plan with fresh ids. The source session and its meals are only read. */
 export const draftFromSession = (d: Diary, s: Session, date: ISODate, time: HHMM = s.time): Plan => {
@@ -225,12 +236,13 @@ export const draftFromSession = (d: Diary, s: Session, date: ISODate, time: HHMM
     : nearbyMeals(d, s).filter((m) => m.offsetMin >= -180 && m.offsetMin <= 120).map((m) => ({ offsetMin: m.offsetMin, snap: m.entry.snap, qty: m.entry.qty }));
   return {
     id: uid('p'), name: s.name, date, time, sourceTime: s.time, sourceDate: s.date, sourceSessionId: s.id, routineId: s.routineId,
-    exercises: toRoutineExercises(s), meals: meals.map((m) => newPlanMeal(m.snap, m.qty, m.offsetMin)), status: 'planned',
+    exercises: toRoutineExercises(s), meals: meals.map((m) => newPlanMeal(m.snap, m.qty, m.offsetMin)),
+    before: meals.map((m) => ({ snap: plainSnap(m.snap), qty: m.qty })), status: 'planned',
   };
 };
 export const draftFromRoutine = (r: Routine, date: ISODate, time: HHMM): Plan => ({
   id: uid('p'), name: r.name, date, time, sourceTime: time, sourceDate: null, sourceSessionId: null, routineId: r.id,
-  exercises: r.exercises, meals: [], status: 'planned',
+  exercises: r.exercises, meals: [], before: [], status: 'planned',
 });
 
 /** Writes the preview. Saving again updates the same plan; anything already logged is left alone. */
@@ -245,7 +257,9 @@ export const saveDraft = (d: Diary) => {
     const settled = stored.meals.filter((m) => m.status === 'logged');
     next.meals = [
       ...settled,
-      ...next.meals.filter((m) => m.status !== 'logged' && !settled.some((x) => x.id === m.id)),
+      // Only the diary can say a meal was eaten. If its record is gone, the meal is planned again.
+      ...next.meals.filter((m) => !settled.some((x) => x.id === m.id))
+        .map(({ loggedAt: _, ...m }): PlanMeal => (m.status === 'logged' ? { ...m, status: 'pending' } : m)),
     ];
     if (stored.status !== 'planned') { next.status = stored.status; next.date = stored.date; next.time = stored.time; next.exercises = stored.exercises; }
     d.plans[i] = next;
@@ -269,6 +283,12 @@ export const saveTemplate = (d: Diary, sessionId: string, entryIds: string[]) =>
     .sort((a, b) => a.offsetMin - b.offsetMin);
   const i = d.templates.findIndex((t) => t.sessionId === sessionId);
   if (i >= 0) d.templates[i].meals = meals; else d.templates.push({ id: uid('tpl'), sessionId, name: s.name, meals });
+  // An unsaved preview of this day follows the new choice. A saved plan is left as it is.
+  const dr = d.draft;
+  if (dr?.sourceSessionId === sessionId && !d.plans.some((p) => p.id === dr.id)) {
+    dr.meals = meals.map((m) => newPlanMeal(m.snap, m.qty, m.offsetMin));
+    dr.before = meals.map((m) => ({ snap: plainSnap(m.snap), qty: m.qty }));
+  }
 };
 
 /* ---------- profile ---------- */
