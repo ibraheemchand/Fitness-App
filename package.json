@@ -9,9 +9,15 @@
     "build:single": "tsc --noEmit && vite build --mode single",
     "preview": "vite preview --port 4173",
     "test": "vitest run",
-    "test:e2e": "node tests/e2e/walkthrough.mjs"
+    "test:e2e": "node tests/e2e/walkthrough.mjs",
+    "android": "npm run build && cap sync android && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.3",
     "@fontsource-variable/manrope": "^5.3.2",
     "immer": "^11.2.26",
     "lucide-react": "^1.96.0",
@@ -21,6 +27,7 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

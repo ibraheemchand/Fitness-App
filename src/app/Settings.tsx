@@ -11,6 +11,7 @@ import { confirmSheet, openSheet } from '../ui/Sheet';
 import { ACTIVITY, AVOID, DIETS, GOALS, LEVELS } from './Onboarding';
 import { go } from './nav';
 import { beep } from './alerts';
+import { isNative, shareFile } from './native';
 
 declare global { interface Window { claude?: { use?: (n: string) => Promise<{ save: (f: { filename: string; data: string }) => Promise<unknown> } | null> } } }
 
@@ -25,6 +26,8 @@ const ExportSheet = () => {
         const d = await Promise.race([window.claude.use('downloads'), new Promise<null>((r) => setTimeout(() => r(null), 4000))]);
         if (!d) { setNote('This preview can’t save files. Copy the text instead.'); return; }
         await d.save({ filename: name, data: text });
+      } else if (isNative) {
+        await shareFile(name, text);
       } else {
         const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
         const a = Object.assign(document.createElement('a'), { href: url, download: name });

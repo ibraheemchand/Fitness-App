@@ -15,6 +15,7 @@ import { SummaryScreen } from '../features/train/SummaryScreen';
 import { TrainScreen } from '../features/train/TrainScreen';
 import { RestRing, WorkoutScreen } from '../features/train/WorkoutScreen';
 import { useAlerts } from './alerts';
+import { paintSystemBars } from './native';
 import { focusScreen, go, TABS, useRoute, type Route } from './nav';
 import { Onboarding } from './Onboarding';
 import { Settings } from './Settings';
@@ -90,7 +91,7 @@ export const App = () => {
   }, [route]);
   useEffect(() => {
     const mq = matchMedia('(prefers-color-scheme: light)');
-    const f = () => { const l = meta.theme === 'light' || (meta.theme === 'system' && mq.matches); document.documentElement.dataset.theme = l ? 'light' : 'dark'; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', l ? '#f2f5ed' : '#080d0a'); };
+    const f = () => { const l = meta.theme === 'light' || (meta.theme === 'system' && mq.matches); document.documentElement.dataset.theme = l ? 'light' : 'dark'; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', l ? '#f2f5ed' : '#080d0a'); paintSystemBars(l); };
     f();
     mq.addEventListener('change', f);
     return () => mq.removeEventListener('change', f);

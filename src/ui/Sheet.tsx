@@ -17,6 +17,7 @@ export const openSheet = (title: string, body: ReactNode, opts: { tall?: boolean
   useSheet.setState({ sheet: { key: ++key, title, body, ...opts } });
 };
 export const closeSheet = () => useSheet.setState({ sheet: null });
+export const sheetOpen = () => useSheet.getState().sheet !== null;
 export const useSheetOpen = () => useSheet((s) => s.sheet !== null);
 
 const rescue = (free: () => boolean) => { if (free()) focusScreen(); };
