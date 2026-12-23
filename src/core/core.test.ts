@@ -9,7 +9,7 @@ import { addDays, isDate, shift } from './dates';
 import { suggestTargets, weeklySummary } from './insights';
 import { exclusions, familiarity, findSwaps, searchFoods, snapOf } from './match';
 import { parseFoodText } from './parser';
-import { fromUnit, load, portion, toUnit } from './units';
+import { fromUnit, load, parseNum, portion, toUnit } from './units';
 
 const run = (d: Diary, ...fs: ((d: Diary) => void)[]) => fs.reduce((x, f) => produce(x, (y) => { f(y); }), d);
 const food = (id: string) => FOODS.find((f) => f.id === id)!;
@@ -199,5 +199,77 @@ describe('units and text', () => {
     const d = run(makeSample(), (x) => A.saveWeighIn(x, { date: T, time: '07:30', kg: 74.6 }));
     expect(weeklySummary(d, T)[0]).toBe('Average weight moved from 75.4 to 75.0 kg.');
     expect(suggestTargets({ age: 60, heightCm: 150, sex: 'female', activity: 'low', goal: 'cut' }, 45)!.kcal).toBe(1500);
+  });
+});
+
+describe('QA regressions', () => {
+  const logRoll = (time = '18:30') => { let d = planned('20:00', false); const p = d.plans[0]; d = run(d, (x) => A.confirmMeal(x, p.id, p.meals[0].id, { date: T, time })); return { d, p, id: A.entryIdFor(p.meals[0].id) }; };
+  const openDraft = (d: Diary) => { d.draft = JSON.parse(JSON.stringify(d.plans[0])); };
+  it('M1: an open preview learns that its meal was logged', () => {
+    let d = planned('20:00', false);
+    const p = d.plans[0];
+    d = run(d, openDraft, (x) => A.confirmMeal(x, p.id, p.meals[0].id, { date: T, time: '18:30' }));
+    expect(d.draft!.meals[0]).toMatchObject({ status: 'logged', loggedAt: { date: T, time: '18:30' } });
+  });
+  it('M2: un-logging during an edit keeps the meal in the plan', () => {
+    const { d, id } = logRoll();
+    const now = run(d, openDraft, (x) => A.deleteEntry(x, id), A.saveDraft);
+    expect(now.plans[0].meals.map((m) => [m.status, m.loggedAt])).toEqual([['pending', undefined]]);
+  });
+  it('M3: a cancelled plan does not come back when its meal is deleted', () => {
+    const { d, p, id } = logRoll();
+    const now = run(d, (x) => A.cancelPlan(x, p.id), (x) => A.deleteEntry(x, id));
+    expect(C.plannedOn(now, T)).toEqual([]);
+    expect(total(now)).toEqual([1260, 72]);
+  });
+  it('M4: the source meals are fixed however the preview changes', () => {
+    const d = run(makeSample(), (x) => { x.draft = A.draftFromSession(x, source(x), T); }, (x) => { x.draft!.meals = [A.newPlanMeal(snapOf(food('whey')), 1, 0)]; });
+    expect(C.totalsOf(d.draft!.before!).kcal).toBe(420);
+  });
+  it('M5: a second workout at the same time compares with the first', () => {
+    const go = (d: Diary, now: number) => {
+      d = run(d, (x) => A.startSession(x, { name: 'Push A', routineId: 'push-a', planId: null, exercises: x.routines.find((r) => r.id === 'push-a')!.exercises, date: T, time: '18:00', now }));
+      const s = C.activeSession(d)!;
+      const b = s.exercises[0].sets.find((t) => t.kind === 'working')!;
+      d = run(d, (x) => A.logSet(x, b.id, { kg: 60, reps: 9 }, now), (x) => A.finishSession(x, s.id, now + 1));
+      return { d, s: d.sessions.find((x) => x.id === s.id)!, was: b.reps };
+    };
+    const t0 = Date.now();
+    const one = go(makeSample(), t0), two = go(one.d, t0 + 1000);
+    expect([one.was, two.was]).toEqual([8, 9]);
+    expect(C.compareLift(two.d, two.s, two.s.exercises[0])).toMatchObject({ kind: 'reps', diff: 0 });
+    expect(C.compareLift(two.d, one.s, one.s.exercises[0])).toMatchObject({ kind: 'reps', diff: 1 });
+  });
+  it('M6: a linked meal before midnight is offered after the workout', () => {
+    let d = planned('00:45', false);
+    const p = d.plans[0];
+    d = run(d, (x) => A.confirmMeal(x, p.id, p.meals[0].id, { date: addDays(T, -1), time: '23:15' }),
+      (x) => A.startSession(x, { name: 'Push A', routineId: null, planId: p.id, exercises: p.exercises, date: T, time: '00:45', now: 1 }));
+    expect(A.nearbyMeals(d, C.activeSession(d)!).find((m) => m.entry.planMealId === p.meals[0].id)?.offsetMin).toBe(-90);
+  });
+  it('M7: reads thousands and decimal commas', () => {
+    expect(['1,200', '1,234,567', '72,5', '72.5', '0,125', '1,2000', '-2', 'abc'].map(parseNum)).toEqual([1200, 1234567, 72.5, 72.5, 0.125, 1.2, null, null]);
+  });
+  it('M8 and m5: reads mixed fractions and amounts in other places', () => {
+    const r = (s: string) => parseFoodText(s, FOODS).map((x) => [x.food?.id ?? null, x.qty]);
+    for (const s of ['1½ rotis', '1 1/2 rotis', '1,5 rotis', 'one and a half rotis', '1 and a half rotis']) expect([s, r(s)]).toEqual([s, [['roti', 1.5]]]);
+    expect(r('chicken 150g')).toEqual([['chicken-breast', 1.5]]);
+    expect(r('eggs x2')).toEqual([['egg', 2]]);
+    expect(r('2x eggs')).toEqual([['egg', 2]]);
+    expect(r('half a dozen eggs')).toEqual([['egg', 6]]);
+    expect(r('2 rotis with dal')).toEqual([['roti', 2], ['dal', 1]]);
+    expect(r('mac and cheese')).toHaveLength(1);
+    expect(r('no breakfast')).toEqual([[null, 1]]);
+    expect(parseFoodText('1000000 eggs', FOODS)[0].status).toBe('check');
+  });
+  it('M10: an empty day marked complete is not averaged as zero', () => {
+    const d = run(makeSample(), (x) => { x.entries = x.entries.filter((e) => e.date !== addDays(T, -2)); });
+    const marked = run(d, (x) => A.setDayComplete(x, addDays(T, -2), true));
+    const plain = run(d, (x) => A.setDayComplete(x, addDays(T, -2), false));
+    expect(C.completeAverages(marked, T, 7)).toEqual(C.completeAverages(plain, T, 7));
+  });
+  it('m2: an unsaved preview follows a new Save with meals choice', () => {
+    const d = run(makeSample(), (x) => { x.draft = A.draftFromSession(x, source(x), T); x.draft.time = '20:00'; }, (x) => A.saveTemplate(x, SAMPLE_SOURCE_SESSION, []));
+    expect([d.draft!.meals.length, d.draft!.time]).toEqual([0, '20:00']);
   });
 });

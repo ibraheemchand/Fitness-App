@@ -15,7 +15,7 @@ import { SummaryScreen } from '../features/train/SummaryScreen';
 import { TrainScreen } from '../features/train/TrainScreen';
 import { RestRing, WorkoutScreen } from '../features/train/WorkoutScreen';
 import { useAlerts } from './alerts';
-import { go, TABS, useRoute, type Route } from './nav';
+import { focusScreen, go, TABS, useRoute, type Route } from './nav';
 import { Onboarding } from './Onboarding';
 import { Settings } from './Settings';
 import { Today } from './Today';
@@ -26,6 +26,7 @@ const Loading = () => <div className="grid gap-5" role="status" aria-label="Load
 const TAB: Record<(typeof TABS)[number], { label: string; icon: LucideIcon }> = {
   today: { label: 'Today', icon: House }, food: { label: 'Food', icon: Utensils }, train: { label: 'Train', icon: Dumbbell }, progress: { label: 'Progress', icon: ChartNoAxesColumn },
 };
+const TITLE: Record<Route, string> = { today: 'Today', food: 'Food', train: 'Train', progress: 'Progress', profile: 'Profile and settings', replay: 'Replay', workout: 'Workout', summary: 'Workout finished' };
 const tabOf = (r: Route) => (r === 'workout' || r === 'summary' ? 'train' : r === 'replay' ? 'today' : r);
 
 const Splash = ({ onDone }: { onDone: () => void }) => {
@@ -78,7 +79,15 @@ export const App = () => {
   const prev = useRef(route);
   const order: Route[] = ['today', 'food', 'train', 'progress', 'profile'];
   const dir = Math.sign(order.indexOf(tabOf(route)) - order.indexOf(tabOf(prev.current))) || 1;
-  useEffect(() => { prev.current = route; closeSheet(); scrollTo(0, 0); }, [route]);
+  useEffect(() => {
+    if (prev.current !== route) {
+      // The tab bar stays put, so focus may stay there. Anything else is leaving with the old screen.
+      const a = document.activeElement;
+      if (!a || a === document.body || !a.closest('nav, aside') || a.closest('main')) focusScreen();
+      document.title = `${TITLE[route]} · SetReplay`;
+    }
+    prev.current = route; closeSheet(); scrollTo(0, 0);
+  }, [route]);
   useEffect(() => {
     const mq = matchMedia('(prefers-color-scheme: light)');
     const f = () => { const l = meta.theme === 'light' || (meta.theme === 'system' && mq.matches); document.documentElement.dataset.theme = l ? 'light' : 'dark'; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', l ? '#f2f5ed' : '#080d0a'); };
@@ -111,7 +120,7 @@ export const App = () => {
               {memoryOnly && <p role="alert" className="mb-3 rounded-2xl border border-warn px-4 py-2.5 text-[14px]"><b className="text-warn">Not saving.</b> This browser is blocking storage, or it is full. Changes last until you close the page.</p>}
               {recovered && <p role="alert" className="mb-3 rounded-2xl border border-warn px-4 py-2.5 text-[14px]"><b className="text-warn">Started fresh.</b> The saved diary couldn’t be read. The unreadable copy is kept in this browser’s storage.</p>}
               <AnimatePresence mode="popLayout" initial={false} custom={dir}>
-                <motion.main key={route} initial={focus ? { opacity: 0, y: 28 } : { opacity: 0, x: dir * 34 }} animate={{ opacity: 1, x: 0, y: 0 }} exit={{ opacity: 0 }} transition={{ ...spring, opacity: { duration: 0.16 } }}
+                <motion.main key={route} data-route={route} initial={focus ? { opacity: 0, y: 28 } : { opacity: 0, x: dir * 34 }} animate={{ opacity: 1, x: 0, y: 0 }} exit={{ opacity: 0 }} transition={{ ...spring, opacity: { duration: 0.16 } }}
                   className={cx(focus ? 'pt-[max(10px,env(safe-area-inset-top))]' : 'pb-52 pt-1 lg:pb-16')}>{screen}</motion.main>
               </AnimatePresence>
             </div>

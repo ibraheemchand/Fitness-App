@@ -41,13 +41,14 @@
 }
 
 @layer base {
-  html { background: var(--bg); -webkit-tap-highlight-color: transparent; }
+  html { scroll-padding: 72px 0 112px; background: var(--bg); -webkit-tap-highlight-color: transparent; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.45; overflow-x: clip; -webkit-font-smoothing: antialiased; }
   .grid > * { min-width: 0; }
   button, [role='button'], summary, label:has(input) { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   input, select, textarea { font: inherit; font-size: 16px; color: inherit; }
   :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+  h1[tabindex]:focus, main:focus { outline: none; }
   h1, h2, h3 { letter-spacing: -0.025em; text-wrap: balance; }
   ::selection { background: var(--accent); color: var(--on-accent); }
 }

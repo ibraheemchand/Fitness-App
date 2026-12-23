@@ -13,7 +13,7 @@ import { macroLine, Macros } from '../features/food/parts';
 import { openAddFood, openSources } from '../features/food/sheets';
 import { openWeight } from '../features/progress/weight';
 import { editPlan, openReplay } from '../features/replay/open';
-import { PlanCard } from '../features/train/TrainScreen';
+import { DraftStrip, PlanCard } from '../features/train/TrainScreen';
 import { openSaveWithMeals, openSession } from '../features/train/sheets';
 import { go } from './nav';
 
@@ -86,6 +86,7 @@ export const Today = () => {
             </div>
             {pend.count > 0 && <p className="relative mt-4 text-center text-[13px] text-mute">Planned, not counted yet: <b className="text-ink">{macroLine(pend)}</b></p>}
           </section>
+          {(active || plans.length > 0) && <DraftStrip />}
           {active ? <Hero title={`${active.name} is running`} text="Your sets and rest timer are saved. Pick up where you left off." cta="Resume workout" onClick={() => go('workout')} />
             : plans.length ? plans.map((p) => <PlanCard key={p.id} p={p} />)
             : ss.length && date === today && !diary.draft ? (() => { const s = ss.at(-1)!; const kept = diary.templates.some((x) => x.sessionId === s.id); return kept

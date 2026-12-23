@@ -4,7 +4,7 @@ import type { Allergen, Food, FoodSnapshot, Slot } from '../../contracts/types';
 import { deleteCustomFood, saveCustomFood, uid } from '../../core/actions';
 import { shortcuts } from '../../core/insights';
 import { allFoods, familiarity, searchFoods, snapOf } from '../../core/match';
-import { parseFoodText, type ParsedItem } from '../../core/parser';
+import { MAX_PORTIONS, parseFoodText, type ParsedItem } from '../../core/parser';
 import { act, useStore } from '../../core/store';
 import { num, parseNum, portion } from '../../core/units';
 import { Btn, Chip, cx, Field, IconBtn, NumField, Seg, Stepper } from '../../ui/kit';
@@ -154,7 +154,7 @@ const MealBuilder = ({ onDone }: { onDone: (f: Food) => void }) => {
       {parts.map((p, i) => (
         <div key={p.f.id} className="flex items-center gap-2">
           <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.f.name}</span><span className="text-[13px] text-mute">{num(p.f.kcal * p.qty)} kcal</span></span>
-          <div className="w-36"><Stepper label={`${p.f.name} portions`} step={0.25} min={0.25} max={20} value={p.qty} onChange={(n) => setParts(parts.map((x, j) => (j === i ? { ...x, qty: n ?? 0.25 } : x)))} /></div>
+          <div className="w-36"><Stepper label={`${p.f.name} portions`} step={0.25} min={0.25} max={20} value={p.qty} onChange={(n) => n !== null && setParts(parts.map((x, j) => (j === i ? { ...x, qty: n } : x)))} /></div>
           <IconBtn label={`Remove ${p.f.name}`} icon={X} size={18} onClick={() => setParts(parts.filter((_, j) => j !== i))} />
         </div>
       ))}
@@ -196,7 +196,7 @@ const TypeIt = ({ onDone, mode }: { onDone: (xs: { snap: FoodSnapshot; qty: numb
   const [fix, setFix] = useState<{ key: string; q: string } | null>(null);
   const read = (t: string) => { setItems(parseFoodText(t, foods).map((x) => ({ ...x, key: uid('i') }))); setFix(null); };
   const patch = (key: string, p: Partial<ParsedItem>) => setItems((xs) => xs!.map((x) => (x.key === key ? { ...x, ...p } : x)));
-  const ready = items?.length && items.every((x) => x.food && x.qty > 0);
+  const ready = items?.length && items.every((x) => x.food && x.qty > 0 && x.qty <= MAX_PORTIONS);
   return (
     <div className="grid gap-4 pb-2">
       <div><h3 className="text-[22px] font-bold">Type what you ate</h3>
@@ -215,13 +215,13 @@ const TypeIt = ({ onDone, mode }: { onDone: (xs: { snap: FoodSnapshot; qty: numb
             <IconBtn label={`Remove ${x.food?.name ?? x.raw}`} icon={X} size={18} onClick={() => setItems(items.filter((y) => y.key !== x.key))} className="-mr-1 -mt-1" />
           </div>
           <div className="mt-2 flex items-center gap-2">
-            <div className="flex-1"><Stepper label={`${x.food?.name ?? 'Item'} portions`} step={0.25} min={0.25} max={50} value={x.qty} onChange={(n) => patch(x.key, { qty: n ?? 0.25, note: undefined, status: x.food ? 'matched' : 'unknown' })} /></div>
+            <div className="flex-1"><Stepper label={`${x.food?.name ?? 'Item'} portions`} step={0.25} min={0.25} max={MAX_PORTIONS} value={x.qty} onChange={(n) => n !== null && patch(x.key, { qty: n, note: undefined, status: x.food ? 'matched' : 'unknown' })} /></div>
             <Btn v="ghost" size="sm" onClick={() => setFix(fix?.key === x.key ? null : { key: x.key, q: '' })}>{x.food ? 'Change' : 'Choose'}</Btn>
           </div>
           {fix?.key === x.key && <div className="mt-2"><input type="search" autoFocus aria-label="Find the right food" value={fix.q} onChange={(e) => setFix({ ...fix, q: e.target.value })} placeholder="Find the right food" className="field" /><ul>{searchFoods(foods, fix.q).slice(0, 4).map((f) => <FoodRow key={f.id} f={f} onPick={() => { patch(x.key, { food: f, status: 'matched', note: undefined }); setFix(null); }} />)}</ul></div>}
         </div>
       ))}
-      {items && items.length > 0 && <Btn size="lg" disabled={!ready} onClick={() => onDone(items.map((x) => ({ snap: snapOf(x.food!), qty: x.qty })))}>{ready ? `${mode === 'log' ? 'Log' : 'Use'} ${items.length} ${items.length === 1 ? 'item' : 'items'}, ${num(items.reduce((a, x) => a + x.food!.kcal * x.qty, 0))} kcal` : 'Resolve the unknown items first'}</Btn>}
+      {items && items.length > 0 && <Btn size="lg" disabled={!ready} onClick={() => onDone(items.map((x) => ({ snap: snapOf(x.food!), qty: x.qty })))}>{ready ? `${mode === 'log' ? 'Log' : 'Use'} ${items.length} ${items.length === 1 ? 'item' : 'items'}, ${num(items.reduce((a, x) => a + x.food!.kcal * x.qty, 0))} kcal` : items.some((x) => !x.food) ? 'Resolve the unknown items first' : 'Check the amounts first'}</Btn>}
     </div>
   );
 };

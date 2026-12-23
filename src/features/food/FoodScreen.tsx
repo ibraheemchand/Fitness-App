@@ -28,7 +28,7 @@ export const PlannedRow = ({ p }: { p: PlannedMeal }) => (
   <div className="hatch my-1 rounded-2xl border border-dashed border-line p-3">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0"><div className="mb-1.5 flex flex-wrap items-center gap-2"><Status s={p.meal.status === 'skipped' ? 'skipped' : 'planned'} /><span className="tnum text-[13px] font-semibold text-mute">{p.time} · with {p.plan.name}</span></div>
-        <p className={cx('font-bold', p.meal.status === 'skipped' && 'line-through decoration-1 opacity-60')}>{p.meal.snap.name}</p>
+        <p className={cx('font-bold', p.meal.status === 'skipped' && 'text-mute line-through decoration-1')}>{p.meal.snap.name}</p>
         <p className="text-[13px] text-mute">{portionText(p.meal.qty, p.meal.snap.portionLabel)} · {macroLine(p.meal.snap, p.meal.qty)}</p></div>
       <Btn size="sm" v={p.meal.status === 'skipped' ? 'ghost' : 'primary'} onClick={() => openConfirmMeal(p.plan.id, p.meal.id)}>{p.meal.status === 'skipped' ? 'Change' : 'Log meal'}</Btn>
     </div>
@@ -42,10 +42,12 @@ export const FoodScreen = () => {
   const ps = plannedOn(diary, date);
   const { kcalTarget, proteinTarget } = diary.profile;
   const complete = diary.completeDays.includes(date);
+  const canComplete = es.length > 0 && date <= today;
   const pend = totalsOf(ps.filter((p) => p.meal.status === 'pending').map((p) => p.meal));
   const ideas = date === today ? proteinIdeas(diary, date, pend.protein) : null;
   return (
     <div className="grid gap-5">
+      <h1 className="sr-only">Food</h1>
       <DateBar />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <div className="grid min-w-0 gap-5 lg:order-2">
@@ -85,9 +87,9 @@ export const FoodScreen = () => {
               {ideas.ideas.map((f) => <div key={f.id} className="flex min-h-13 items-center justify-between gap-3 border-t border-line py-1.5"><span><b className="block">{f.name}</b><span className="text-[13px] text-mute">{f.portion.label} · {macroLine(f)}</span></span><Btn size="sm" v="soft" icon={Plus} aria-label={`Log ${f.name}`} onClick={() => quickLog(f.id)}>Log</Btn></div>)}
             </Card>
           )}
-          <button type="button" aria-pressed={complete} onClick={() => act((d) => setDayComplete(d, date, !complete), complete ? 'Day reopened' : 'Day marked complete')} className="flex min-h-16 items-center gap-3 rounded-3xl border border-line px-5 py-3 text-left">
-            <span className={cx('grid size-8 shrink-0 place-items-center rounded-full border-2', complete ? 'border-accent bg-accent text-on-accent' : 'border-line')}>{complete && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={spring}><Check size={18} strokeWidth={3} /></motion.span>}</span>
-            <span><b className="block">{complete ? `${relDay(date, today)} is complete` : 'Mark this day complete'}</b><span className="text-[13px] text-mute">Averages in Progress use complete days only.</span></span>
+          <button type="button" aria-pressed={complete} disabled={!complete && !canComplete} onClick={() => act((d) => setDayComplete(d, date, !complete), complete ? 'Day reopened' : 'Day marked complete')} className="flex min-h-16 items-center gap-3 rounded-3xl border border-line px-5 py-3 text-left">
+            <span className={cx('grid size-8 shrink-0 place-items-center rounded-full border-2', complete ? 'border-accent bg-accent text-on-accent' : 'border-mute')}>{complete && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={spring}><Check size={18} strokeWidth={3} /></motion.span>}</span>
+            <span><b className="block">{complete ? `${relDay(date, today)} is complete` : 'Mark this day complete'}</b><span className="text-[13px] text-mute">{complete || canComplete ? 'Averages in Progress use complete days only.' : date > today ? 'You can do this once the day arrives.' : 'Log some food first. Empty days are left out of averages.'}</span></span>
           </button>
         </div>
       </div>

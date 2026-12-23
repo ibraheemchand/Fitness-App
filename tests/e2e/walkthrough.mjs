@@ -294,6 +294,114 @@ const suite = [
     assert.equal(await opener.evaluate((e) => e === document.activeElement), true);
     return p;
   }],
+  ['QA: a plan stays true while meals are logged and removed around it', async () => {
+    const p = await sample();
+    await btn(p, 'Replay Push A').click();
+    await btn(p, '20:00').click();
+    await btn(p, 'Save plan').click();
+    await btn(p, 'See the day').click();
+    await btn(p, 'Edit plan').click();
+    await btn(p, '21:00').click();
+    await btn(p, 'Back, keep this preview').click();
+    await shows(p, 'Unsaved changes to Push A');
+    await btn(p, 'Log meal').click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Log meal' }).click();
+    await p.getByRole('button', { name: /Unsaved changes to Push A/ }).click();
+    await shows(p, 'Logged, stays put');
+    assert.match(await p.getByText('If you log it all').locator('..').innerText(), /1,680 kcal/); // M1
+    await btn(p, 'Back, keep this preview').click();
+    await p.getByRole('button', { name: /Chicken roti roll/ }).first().click();
+    await btn(p, 'Remove from log (back to planned)').click();
+    await btn(p, 'Edit plan').click();
+    await btn(p, 'Update plan').click();
+    let d = await diary(p);
+    assert.deepEqual(d.plans[0].meals.map((m) => m.status), ['pending']); // M2
+    await btn(p, 'See the day').click();
+    await btn(p, 'Log meal').click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Log meal' }).click();
+    await btn(p, 'Cancel plan').click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Cancel plan' }).click();
+    await p.getByRole('button', { name: /Chicken roti roll/ }).first().click();
+    await btn(p, 'Delete entry').click(); // M3
+    await p.waitForTimeout(300);
+    assert.equal(await p.getByText('Planned, not counted yet').count(), 0);
+    assert.deepEqual(await totals(p), [1260, 72]);
+    // M4: "Last time" is history, so adding and removing meals shows up as change
+    await btn(p, 'Replay Push A').click();
+    await btn(p, 'Link a meal').click();
+    await btn(p, 'Choose any food').click();
+    await p.getByLabel('Search foods').fill('whey protein');
+    await p.getByRole('button', { name: /^Whey protein/ }).click();
+    await btn(p, 'Use in plan').click();
+    await btn(p, 'Remove Chicken roti roll').click();
+    await p.waitForTimeout(300);
+    assert.match((await p.getByRole('row', { name: /Calories/ }).innerText()).replace(/\s+/g, ' '), /420 .*-300/);
+    return p;
+  }],
+  ['QA: numbers, portions, weigh-in dates and empty days', async () => {
+    const p = await sample();
+    await tab(p, 'Food');
+    await btn(p, 'Search foods').click();
+    await btn(p, 'Calories only').click();
+    await p.getByLabel('Calories', { exact: true }).fill('1,200');
+    await btn(p, 'Log it').click();
+    assert.deepEqual(await totals(p), [2460, 72]); // M7
+    await btn(p, 'Search foods').click();
+    await btn(p, 'Build a meal').click();
+    await p.getByLabel('Meal name').fill('Plate');
+    await p.getByLabel('Add ingredients').fill('roti');
+    await p.getByRole('dialog').locator('ul button').first().click();
+    await btn(p, 'Save meal').click();
+    await p.waitForTimeout(300);
+    const clear = (l) => l.evaluate((e) => { const r = e.getBoundingClientRect(); return [0.1, 0.5, 0.9].every((f) => e.contains(document.elementFromPoint(r.x + r.width * f, r.y + r.height / 2))); });
+    assert.equal(await clear(btn(p, 'Log this')), true); // M9
+    assert.equal(await clear(btn(p, 'Close')), true);
+    await p.getByLabel('Portions', { exact: true }).last().fill('-2');
+    assert.equal(await btn(p, 'Log this').isDisabled(), true); // m7
+    await btn(p, 'Close').click();
+    await btn(p, 'Type a meal').click();
+    await p.getByLabel('Your meal').fill('1000000 eggs');
+    await btn(p, 'Read my meal').click();
+    assert.equal(await btn(p, 'Check the amounts first').isDisabled(), true); // m5
+    await btn(p, 'Close').click();
+    await btn(p, 'Next week').click();
+    assert.equal(await btn(p, /Mark this day complete/).isDisabled(), true); // M10
+    await tab(p, 'Today');
+    await btn(p, 'Go to today').click();
+    await btn(p, 'Log weight').first().click();
+    await p.getByLabel('Weight in kg').fill('74.1');
+    await p.getByLabel('Time', { exact: true }).fill('');
+    await btn(p, 'Save weight').click();
+    await shows(p, 'Choose a time');
+    await p.getByLabel('Date', { exact: true }).fill('2026-12-19');
+    await shows(p, 'This replaces the 75.0 kg'); // m6
+    await btn(p, 'Replace weight').waitFor();
+    return p;
+  }],
+  ['QA: focus, titles and messages follow the keyboard', async () => {
+    const p = await sample({ viewport: { width: 1440, height: 900 }, hasTouch: false });
+    const at = () => p.evaluate(() => document.activeElement.textContent);
+    const press = async (l) => { await l.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150); };
+    await press(btn(p, 'Replay Push A'));
+    assert.equal(await at(), 'Replay Push A');
+    assert.equal(await p.title(), 'Replay · SetReplay');
+    await press(btn(p, 'Save plan'));
+    assert.equal(await at(), 'Plan saved');
+    await press(btn(p, 'See the day'));
+    assert.equal(await at(), 'Hi, Sam');
+    await press(btn(p, 'Log meal'));
+    await press(p.getByRole('dialog').getByRole('button', { name: 'Log meal' }));
+    await p.waitForTimeout(1000);
+    assert.notEqual(await p.evaluate(() => document.activeElement.tagName), 'BODY');
+    await press(btn(p, 'Start Push A'));
+    assert.equal(await at(), 'Push A');
+    const [a, b] = await p.evaluate(() => [document.querySelector('main[data-route=workout] > div'), document.querySelector('[aria-label="Weight"]').closest('.fixed')].map((e) => e.getBoundingClientRect().x));
+    assert.ok(Math.abs(a - b) <= 1, `log panel at ${b}, content at ${a}`); // m10
+    await press(p.getByRole('navigation').getByRole('button', { name: 'Food', exact: true }));
+    assert.equal(await at(), 'Food');
+    assert.equal(await p.getByRole('heading', { level: 1, name: 'Food' }).count(), 1);
+    return p;
+  }],
   ...[320, 390, 768, 1440].map((width) => [`no overflow, named controls and 24px+ targets at ${width}px`, async () => {
     const p = await sample({ viewport: { width, height: 800 } });
     await planBowl(p);

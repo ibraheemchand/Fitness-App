@@ -1,4 +1,5 @@
 import { ArrowRight, Dumbbell, Pencil, RotateCcw, Trophy } from 'lucide-react';
+import { go } from '../../app/nav';
 import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import type { ISODate } from '../../contracts/types';
@@ -6,7 +7,7 @@ import { allPRs, compareLift, completeAverages, dayTotals, e1rm, entriesOn, fini
 import { addDays, dateMed, dateShort, dayShort, rangeEnding, relDay, startOfWeek } from '../../core/dates';
 import { exerciseName, weeklySummary } from '../../core/insights';
 import { setDate, useStore } from '../../core/store';
-import { body, load, num, portion, toUnit } from '../../core/units';
+import { body, num, portion, toUnit } from '../../core/units';
 import { DateBar } from '../../ui/bits';
 import { Chart, ChartCard, Legend, type Pt } from '../../ui/charts';
 import { Btn, Card, cx, Empty, Head, Seg } from '../../ui/kit';
@@ -58,7 +59,9 @@ export const ProgressScreen = () => {
   const ex = lifts.includes(lift) ? lift : lifts[0];
   const [metric, setMetric] = useState<Metric>('e1rm');
   const hist = sessions.flatMap((s) => { const x = s.exercises.find((y) => y.exerciseId === ex); const f = x && firstWorking(x); return x && f && f.reps ? [{ s, x, f }] : []; });
-  const val = (f: { kg: number | null; reps: number | null }) => { if (metric === 'reps') return f.reps; if (metric === 'load') return toUnit(f.kg ?? 0, u); const e = e1rm(f.kg ?? 0, f.reps!); return e === null ? null : toUnit(e, u); };
+  const noLoad = hist.length > 0 && hist.every(({ f }) => !f.kg); // bodyweight only: a load or 1RM line would sit at zero
+  const shown = noLoad ? 'reps' : metric;
+  const val = (f: { kg: number | null; reps: number | null }) => { if (shown === 'reps') return f.reps; if (shown === 'load') return toUnit(f.kg ?? 0, u); const e = e1rm(f.kg ?? 0, f.reps!); return e === null ? null : toUnit(e, u); };
   const sPts: Pt[] = hist.map(({ s, f }) => ({ key: s.id, label: dateShort(s.date), v: val(f), note: setText(f, u) }));
   const inRange = sessions.filter((s) => s.date >= days[0] && s.date <= today);
   const vPts: Pt[] = days.map((d) => { const v = sessionsOn(diary, d).reduce((a, s) => a + volume(s), 0); return { key: d, label: lab(d), v: v ? Math.round(toUnit(v, u)) : null, note: sessionsOn(diary, d).map((s) => s.name).join(', ') || undefined }; });
@@ -74,7 +77,7 @@ export const ProgressScreen = () => {
       <h1 className="text-[34px] big">Progress</h1>
       <Seg label="Range" value={range} onChange={(r) => { setRange(r); if (r === 'day' && date > today) setDate(today); }} options={[{ id: 'day', label: 'Day' }, { id: '7', label: '7 days' }, { id: '30', label: '30 days' }]} />
       {range === 'day' ? <><DateBar /><DayDetail date={date} /></> : empty ? (
-        <Empty icon={Dumbbell} title="Charts start with your first entry" text="Log a meal, a set or a weigh-in and it will show up here straight away."><Btn onClick={() => openWeight(today)}>Log weight</Btn></Empty>
+        <Empty icon={Dumbbell} title="Charts start with your first entry" text={`Log a meal${diary.settings.hideWeight ? ' or a set' : ', a set or a weigh-in'} and it will show up here straight away.`}>{diary.settings.hideWeight ? <Btn onClick={() => go('food')}>Log food</Btn> : <Btn onClick={() => openWeight(today)}>Log weight</Btn>}</Empty>
       ) : (
         <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
           {n === 7 && summary.length > 0 && (
@@ -101,17 +104,17 @@ export const ProgressScreen = () => {
           {sel && <div className="lg:col-span-2"><DayDetail date={sel} /></div>}
           {ex && lastLift ? (
             <ChartCard className="lg:col-span-2" title="Strength" value={<span className="tnum">{exerciseName(diary, ex)}</span>} sub={<>First working set, all sessions. Latest: <b className="tnum text-ink">{setText(lastLift.f, u)}</b></>} cols={['Date', 'Set', 'Compared with previous']} rows={[...hist].reverse().map(({ s, x, f }) => [dateMed(s.date), setText(f, u), compareText(compareLift(diary, s, x), u).text])}
-              control={<div className="mb-4 grid gap-2 sm:grid-cols-2"><select aria-label="Exercise" value={ex} onChange={(e) => setLift(e.target.value)} className="field font-semibold">{lifts.map((l) => <option key={l} value={l}>{exerciseName(diary, l)}</option>)}</select><Seg label="Measure" value={metric} onChange={setMetric} options={[{ id: 'e1rm', label: 'Est. 1RM' }, { id: 'load', label: 'Load' }, { id: 'reps', label: 'Reps' }]} /></div>}>
-              <Chart data={sPts} kind="line" name={metric === 'reps' ? 'Reps' : metric === 'load' ? 'Load' : 'Estimated 1RM'} fmt={(v) => (metric === 'reps' ? `${v} reps` : `${Number(v.toFixed(1))} ${u}`)} height={196} />
+              control={<div className="mb-4 grid gap-2 sm:grid-cols-2"><select aria-label="Exercise" value={ex} onChange={(e) => setLift(e.target.value)} className="field font-semibold">{lifts.map((l) => <option key={l} value={l}>{exerciseName(diary, l)}</option>)}</select>{!noLoad && <Seg label="Measure" value={metric} onChange={setMetric} options={[{ id: 'e1rm', label: 'Est. 1RM' }, { id: 'load', label: 'Load' }, { id: 'reps', label: 'Reps' }]} />}</div>}>
+              <Chart data={sPts} kind="line" name={shown === 'reps' ? 'Reps' : shown === 'load' ? 'Load' : 'Estimated 1RM'} fmt={(v) => (shown === 'reps' ? `${v} reps` : `${Number(v.toFixed(1))} ${u}`)} height={196} />
               {(() => { const c = compareText(compareLift(diary, lastLift.s, lastLift.x), u); return <p className={cx('mt-2 text-[14px]', c.up ? 'font-bold text-accent-ink' : 'text-mute')}>{relDay(lastLift.s.date, today)}: {c.text}</p>; })()}
-              {metric === 'e1rm' && <p className="mt-1 text-[13px] text-mute">Epley estimate. Sets above 12 reps are left out because the estimate gets unreliable.</p>}
+              {shown === 'e1rm' && <p className="mt-1 text-[13px] text-mute">Epley estimate. Sets above 12 reps are left out because the estimate gets unreliable.</p>}
             </ChartCard>
           ) : null}
           <Card><Head sub="Last five weeks. Filled days have a finished workout">Consistency</Head>
             <div className="grid grid-cols-7 gap-1.5 text-center text-[12px] text-mute">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <span key={d}>{d}</span>)}
               {cal.map((d, i) => { const s = sessionsOn(diary, d); return <motion.button key={d} type="button" disabled={d > today} aria-label={`${dateMed(d)}: ${s.length ? s.map((x) => x.name).join(', ') : 'no workout'}`} aria-pressed={d === date} onClick={() => { setDate(d); setRange('day'); }} initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.012 }} className={cx('grid h-11 place-items-center rounded-xl text-[13px] font-bold tnum', s.length ? 'bg-accent text-on-accent' : 'bg-raised text-mute', d > today && 'opacity-30', d === today && 'ring-2 ring-ink')}>{Number(d.slice(8))}</motion.button>; })}</div></Card>
           <Card><Head sub="First entries are baselines, not records">Personal records</Head>
-            {prs.length ? prs.slice(0, 6).map((p) => { const s = diary.sessions.find((x) => x.id === p.sessionId)!; return <button key={p.sessionId + p.exerciseId} type="button" onClick={() => openSession(s)} className="flex min-h-14 w-full items-center gap-3 border-t border-line text-left"><Trophy size={18} className="shrink-0 text-accent-ink" aria-hidden /><span className="flex-1"><b className="block leading-tight">{exerciseName(diary, p.exerciseId)}</b><span className="text-[13px] text-mute">{p.kind === 'load' ? 'Heaviest set' : 'Most reps at this load'} · {relDay(p.date, today)}</span></span><b className="tnum">{load(p.kg, u)} × {p.reps}</b><ArrowRight size={15} className="text-mute" aria-hidden /></button>; }) : <p className="border-t border-line pt-3 text-[14px] text-mute">Repeat a lift and beat it to see a record here.</p>}</Card>
+            {prs.length ? prs.slice(0, 6).map((p) => { const s = diary.sessions.find((x) => x.id === p.sessionId)!; return <button key={p.sessionId + p.exerciseId} type="button" onClick={() => openSession(s)} className="flex min-h-14 w-full items-center gap-3 border-t border-line text-left"><Trophy size={18} className="shrink-0 text-accent-ink" aria-hidden /><span className="flex-1"><b className="block leading-tight">{exerciseName(diary, p.exerciseId)}</b><span className="text-[13px] text-mute">{p.kind === 'load' ? 'Heaviest set' : 'Most reps at this load'} · {relDay(p.date, today)}</span></span><b className="tnum">{setText({ kg: p.kg, reps: p.reps, minutes: null }, u)}</b><ArrowRight size={15} className="text-mute" aria-hidden /></button>; }) : <p className="border-t border-line pt-3 text-[14px] text-mute">Repeat a lift and beat it to see a record here.</p>}</Card>
         </div>
       )}
     </div>

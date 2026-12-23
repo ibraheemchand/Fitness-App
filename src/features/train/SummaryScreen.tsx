@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { compareLift, doneSets, finishedSessions, prsFor, volume } from '../../core/calc';
 import { exerciseName } from '../../core/insights';
 import { useStore } from '../../core/store';
-import { load, toUnit } from '../../core/units';
+import { atLoad, toUnit } from '../../core/units';
 import { go } from '../../app/nav';
 import { Burst } from '../../ui/bits';
 import { Btn, Card, Count, cx } from '../../ui/kit';
@@ -37,7 +37,7 @@ export const SummaryScreen = () => {
         <motion.div key={p.exerciseId} {...rise(i + 1)} className="relative mt-5 overflow-hidden rounded-3xl bg-accent p-5 text-on-accent">
           <motion.span aria-hidden className="absolute inset-y-0 -left-24 w-16 bg-white/35" style={{ skewX: -18 }} animate={{ x: 640 }} transition={{ duration: 0.9, delay: 0.8 + i * 0.2 }} />
           <div className="flex items-center gap-4"><motion.span initial={{ rotate: -30, scale: 0 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 11, delay: 0.5 }}><Trophy size={34} strokeWidth={2.2} aria-hidden /></motion.span>
-            <div><p className="text-[14px] font-bold">{p.kind === 'load' ? 'Personal record: heaviest set' : `Personal record: most reps at ${load(p.kg, u)} ${u}`}</p><p className="mt-0.5 text-[22px] font-extrabold tracking-tight">{exerciseName(diary, p.exerciseId)} {load(p.kg, u)} {u} × {p.reps}</p></div></div>
+            <div><p className="text-[14px] font-bold">{p.kind === 'load' ? 'Personal record: heaviest set' : `Personal record: most reps${atLoad(p.kg, u)}`}</p><p className="mt-0.5 text-[22px] font-extrabold tracking-tight">{exerciseName(diary, p.exerciseId)} {setText({ kg: p.kg, reps: p.reps, minutes: null }, u)}</p></div></div>
         </motion.div>
       ))}
       <motion.div {...rise(prs.length + 1)}>
@@ -46,7 +46,7 @@ export const SummaryScreen = () => {
           {s.exercises.map((x) => {
             const c = compareText(compareLift(diary, s, x), u);
             const skipped = x.sets.filter((t) => t.status === 'skipped').length;
-            return <div key={x.id} className="border-t border-line py-3 first-of-type:border-0"><div className="flex flex-wrap justify-between gap-x-3"><b>{exerciseName(diary, x.exerciseId)}</b><span className="tnum text-[14px] text-mute">{x.sets.filter((t) => t.status === 'done' && t.kind === 'working').map((t) => setText(t, u)).join(', ') || 'No working sets'}</span></div>
+            return <div key={x.id} className="border-t border-line py-3 first-of-type:border-0"><div className="flex flex-wrap justify-between gap-x-3"><b>{exerciseName(diary, x.exerciseId)}</b><span className="tnum text-[14px] text-mute">{x.sets.filter((t) => t.status === 'done' && t.kind === 'working').map((t) => setText(t, u)).join(', ')}</span></div>
               <p className={cx('flex items-center gap-1 text-[14px]', c.up ? 'font-bold text-accent-ink' : 'text-mute')}>{c.up && <ArrowUpRight size={15} strokeWidth={3} aria-hidden />}{c.text}</p>{skipped > 0 && <p className="text-[13px] text-mute">{skipped} {skipped === 1 ? 'set' : 'sets'} skipped</p>}</div>;
           })}
         </Card>

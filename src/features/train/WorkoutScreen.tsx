@@ -79,7 +79,7 @@ export const WorkoutScreen = () => {
   const label = (y: SessionSet) => (y.kind === 'warmup' ? 'Warm-up' : cardio ? 'Cardio' : `Set ${working.findIndex((w) => w.id === y.id) + 1}`);
 
   return (
-    <div className="mx-auto max-w-2xl pb-72">
+    <div className="mx-auto max-w-2xl pb-88">
       <header className="sticky top-0 z-20 -mx-4 bg-bg px-4 pb-3 pt-[max(8px,env(safe-area-inset-top))]">
         <div className="flex items-center gap-1">
           <IconBtn label="Minimise workout" icon={ChevronDown} onClick={() => go('train')} className="-ml-2.5" size={26} />
@@ -129,7 +129,7 @@ export const WorkoutScreen = () => {
       <Btn v="quiet" size="sm" icon={Trash2} className="mt-2" onClick={() => confirmDiscard(() => { act((d) => A.discardSession(d, s.id), 'Workout discarded'); go('train', true); })}>Discard workout</Btn>
 
       {/* Everything needed between sets sits in thumb reach. */}
-      <Dock className="mx-auto max-w-2xl rounded-t-[28px] border border-line bg-surface px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 shadow-(--shadow)">
+      <Dock className="mx-auto max-w-2xl rounded-t-[28px] lg:left-[232px] border border-line bg-surface px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 shadow-(--shadow)">
         <AnimatePresence initial={false}>
           {s.rest && (
             <motion.div key="rest" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring} className="overflow-hidden">
@@ -168,7 +168,7 @@ const ExMenu = ({ s, exId, onRemoved }: { s: Session; exId: string; onRemoved: (
   if (!x) return null;
   return (
     <div className="grid gap-3 pb-2">
-      <div><p className="mb-1.5 flex items-center gap-2 text-[14px] font-semibold"><Timer size={16} aria-hidden />Rest after each set</p><Stepper label="Rest" unit="seconds" step={15} max={600} value={x.restSec} onChange={(n) => act((d) => A.setRestSec(d, exId, Math.round(n ?? 0)))} /></div>
+      <div><p className="mb-1.5 flex items-center gap-2 text-[14px] font-semibold"><Timer size={16} aria-hidden />Rest after each set</p><Stepper label="Rest" unit="seconds" step={15} max={600} value={x.restSec} onChange={(n) => n !== null && act((d) => A.setRestSec(d, exId, Math.round(n)))} /></div>
       <p className="mt-1 text-[14px] font-semibold">Sets</p>
       {x.sets.map((t) => (
         <div key={t.id} className="flex items-center gap-2"><span className="tnum flex-1 font-semibold">{setText({ ...t, kg: t.kg ?? null }, u)}</span>
