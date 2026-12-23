@@ -199,7 +199,7 @@ const suite = [
     await btn(p, 'Add exercise').click();
     await p.getByRole('dialog').getByRole('button', { name: /^Bench press/ }).click();
     await btn(p, 'Save routine').click();
-    await btn(p, 'Start Upper without meals').click();
+    await btn(p, 'Start now: Upper, without meals').click();
     await shows(p, 'Enter a weight');
     await p.getByLabel('Weight', { exact: true }).last().fill('50');
     await btn(p, 'Log 50 kg × 8').click();

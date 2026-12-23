@@ -36,7 +36,7 @@ const RoutineCard = ({ r }: { r: Routine }) => {
         <div className="min-w-0"><h3 className="text-[19px] font-bold">{r.name}</h3><p className="text-[14px] text-mute">{r.exercises.map((x) => exerciseName(diary, x.exerciseId)).join(', ')}</p><p className="mt-0.5 text-[13px] text-mute">{last ? `Last done ${dateMed(last.date)}` : 'Not done yet'}</p></div>
         <IconBtn label={`Edit ${r.name}`} icon={Pencil} size={17} onClick={() => openRoutine(r)} className="-mr-2" />
       </div>
-      <div className="mt-3 flex gap-2"><Btn size="sm" v="soft" icon={Play} className="flex-1" onClick={() => startRoutine(r)} aria-label={`Start ${r.name} without meals`}>Start now</Btn>
+      <div className="mt-3 flex gap-2"><Btn size="sm" v="soft" icon={Play} className="flex-1" onClick={() => startRoutine(r)} aria-label={`Start now: ${r.name}, without meals`}>Start now</Btn>
         <Btn size="sm" v="ghost" icon={RotateCcw} className="flex-1" aria-label={last ? `Replay ${r.name}` : `Plan ${r.name} with meals`} onClick={() => (last ? openReplay(last) : planRoutine(r))}>{last ? 'Replay day' : 'Plan with meals'}</Btn></div>
     </div>
   );
